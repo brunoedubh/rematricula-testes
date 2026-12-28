@@ -121,15 +121,15 @@ class Liberacoes {
     registrar(`Liberada a combinação ${chave} (${anterior.existe ? 'linha existente' : 'linha nova'})`)
   }
 
-  /** Melhor esforço: falha só vai para o log (a liberação expira sozinha em 23h59). */
+  /** Melhor esforço: falha só vai para o log (linha nova expira em 23h59; linha existente fica com a janela ampliada). */
   async restaurarTodas(): Promise<void> {
     for (const [chave, { combinacao: c, anterior }] of this.anteriores) {
       try {
         const linhas = await restaurarEscopo(c.curso, c.persona, c.campus, c.periodo, anterior)
-        console.log(`[AUDIT] ${this.email} (e2e) restaurou soft launch ${chave} (${anterior.existe ? 'datafim anterior' : 'linha removida'}, ${linhas} linha(s))`)
+        console.log(`[AUDIT] ${this.email} (e2e) restaurou soft launch ${chave} (${anterior.existe ? 'janela anterior' : 'linha removida'}, ${linhas} linha(s))`)
         registrar(`Restaurada a combinação ${chave}`)
       } catch (e) {
-        registrar(`AVISO: não foi possível restaurar a combinação ${chave}: ${e instanceof Error ? e.message : e}. Expira em até 23h59.`)
+        registrar(`AVISO: não foi possível restaurar a combinação ${chave}: ${e instanceof Error ? e.message : e}. ${anterior.existe ? 'A regra ficou com a janela ampliada.' : 'Expira em até 23h59.'}`)
       }
     }
     this.anteriores.clear()
@@ -438,7 +438,7 @@ export async function gravarAlunoInformado(credenciais: CredenciaisE2e, opcoes: 
       // A combinação (curso, persona, campus, período) do liberar vem da view.
       const { candidatos } = await findE2eCandidates([`COD_ALUNO = ${Math.trunc(opcoes.codigoAluno)}`], 1)
       if (!candidatos[0]) {
-        throw new Error(`Aluno ${opcoes.codigoAluno} não está na sb_jira.wv_alunos_rem: sem a combinação, não dá para liberar. Tente sem liberar.`)
+        throw new Error(`Aluno ${opcoes.codigoAluno} não está na sb_jira.tb_alunos_rem: sem a combinação, não dá para liberar. Tente sem liberar.`)
       }
       candidato = candidatos[0]
     } else {

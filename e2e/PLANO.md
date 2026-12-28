@@ -67,7 +67,7 @@ Lições da prova de conceito:
 ### 3.1 Partir do catálogo, não de todas as combinações
 O `catalogo.json` lista os **perfis que precisamos cobrir** (vindos das regras do front). Para cada perfil sem gravação, o gerador procura um aluno que o satisfaça. Isso evita a explosão de combinações dos 12 indicadores e deixa claro o que falta.
 
-Indicadores da `sb_jira.wv_alunos_rem` × regras do front (`GerenciadorRotasPrioritarias.ts`):
+Indicadores da `sb_jira.tb_alunos_rem` (foto da `wv_alunos_rem`, `database/tb_alunos_rem.sql`) × regras do front (`GerenciadorRotasPrioritarias.ts`):
 
 | Indicador | Regra no front | Cenário |
 |---|---|---|
@@ -118,7 +118,7 @@ SELECT * FROM (
          COD_TPO_PERSONA IS NULL       AS sem_persona,
          COUNT(*)     OVER w           AS alunos_na_combinacao,
          ROW_NUMBER() OVER (w ORDER BY rand()) AS rn
-  FROM sb_jira.wv_alunos_rem
+  FROM sb_jira.tb_alunos_rem
   WHERE COD_PERIODO_LETIVO = :periodo
   WINDOW w AS (PARTITION BY IND_REG_FINANCEIRO, IND_CONTRATO_LIBERADO, IND_CONTRATO_ASSINADO,
                             IND_MEDICINA, IND_OFERTA_UCDP, IND_CONFIRMADO_UCDP, IND_OFERTA_CORE,
@@ -210,6 +210,9 @@ A view é de produção e o HML é copiado na segunda: o filtro às vezes acerta
 - Contrato: a área do PDF aparece vazia na captura da gravação, e o teste antigo passava assim mesmo. Hoje o teste confere textos, botão e "Aceitar contrato" desabilitado antes do aceite; o PDF ainda não é conferido.
 - `beforeEach.ts` compara `to.path.toLowerCase() === '/pendenciasAcademica'` (com maiúsculas): nunca é verdadeiro.
 
+**Toda regra tem teste (12/11/2026).** 21 combinações em `cenarios/combinacoes.json`, incluindo Medicina (confirmação × certificado, assinatura digital × financeiro, sem pré-visualização, fora do prazo) e as escolhas de grade (ajustando grade, pré-visualização, UC exploratória, core, pendência acadêmica). `regras.test.mjs` confere cada combinação contra o oráculo usando a gravação base local, e recusa dado que a API nunca devolve (`inconsistencias`).
+- **`verifica: "decisao"`:** UC exploratória, core e pendência acadêmica saem sozinhas para o resumo quando não há disciplina para escolher (`irParaResumo()` na página), e a gravação base não tem as ofertas. Nesses casos o teste confere a **decisão**: o reprodutor registra as rotas por onde o front passou (`reprodutor.rotas`) e exige a tela da regra entre elas. A saída vira ressalva ("Só decisão"). O conteúdo dessas telas e a escolha de disciplina continuam dependendo de um aluno real gravado (etapa 6, item 4).
+
 ### 3.4 Anonimizador (adiado)
 > **Adiado (11/11/2026):** hoje só 2 ou 3 pessoas do time usam a ferramenta, e as gravações ficam fora do git (`gravacoes/` está no `.gitignore`). Fazer **antes** de versionar gravações, levar o repositório ao Azure Repos ou ligar ao pipeline do front (etapa 8). Até lá, a esteira grava direto em `gravacoes/` e o passo 8 da 3.3 não anonimiza. Para não fechar a porta: a gravação aprovada passa por um ponto único (`promoverGravacao` em `server/utils/e2e/esteira.ts`), que hoje só move o arquivo; o anonimizador entra ali depois.
 
@@ -252,7 +255,7 @@ Na tela, aba **"Execução"**:
 - **Histórico com capturas e traces:** o `outputDir` do Playwright passou a ser `resultados/<id>/artefatos` (antes, `test-results/` era sobrescrito a cada execução e o histórico perderia as capturas). Ficam as 30 execuções mais recentes. `resultados/` continua fora do git (as capturas mostram dados reais).
 - **Tela obtida:** o teste anota `rota-esperada` e `rota-obtida` (rota onde o app parou, relativa ao ALVO); chamadas `sem-gravacao` continuam anotadas.
 - **Filtro de cenários:** `E2E_CENARIOS=id1,id2` (o spec filtra o catálogo); dispositivos por `--project`. "Só os que falharam" usa a execução selecionada na tela.
-- **Alvos:** HML = `URL_BASE_HML`, DEV = `URL_BASE_DEV`, local = `E2E_ALVO_LOCAL` (padrão `http://localhost:5173/rematricula/`, confirmar porta e base do Vue 3). Sem URL livre na tela.
+- **Alvos:** HML = `URL_BASE_HML`, DEV = `URL_BASE_DEV`, local = `E2E_ALVO_LOCAL` (padrão `http://localhost:8080/rematricula/`). Sem URL livre na tela.
 - **Servidor:** `server/utils/e2e/execucao.ts` roda `node e2e/node_modules/@playwright/test/cli.js test` como processo filho **sem os segredos do Nuxt no ambiente** (Databricks, soft launch, Azure, sessão). Trava própria; não roda junto com a esteira (ela move arquivos em `gravacoes/`), e a esteira também recusa rodar durante uma execução. Cancelar usa `taskkill /T` no Windows para levar junto workers e navegadores.
 - **Trace:** baixado pela tela; abre com `npx playwright show-trace` ou em trace.playwright.dev (processa no próprio navegador).
 - **GIF do teste realizado:** além da captura final, cada teste gera `artefatos/<teste>/execucao.gif` (fixture automática em `tests/gif.mjs`). O ffmpeg do Playwright não gera GIF, então os quadros vêm do screencast do Chromium (CDP) e o GIF é montado em JS (`jpeg-js` + `gifenc`): até 120 quadros, 800px no máximo, última tela segura 2s. Só em Chromium (os dois dispositivos são); desliga com `E2E_GIF=0`; se falhar, o teste segue sem GIF. Na aba Execução, botão de filme ao lado da captura.

@@ -185,8 +185,10 @@ export async function checkMultipleStudentsBlockStatus(
 }
 
 /**
- * LIBERA um aluno criando/atualizando um registro de permissão no soft launch
- * Cria um período de liberação de 30 dias a partir de hoje
+ * LIBERA um aluno criando/atualizando um registro de permissão no soft launch.
+ * Garante a liberação de agora até 23h59 à frente. A regra é da combinação (curso, persona,
+ * campus, período), não só do aluno: se já existe, a janela só é ampliada, nunca encurtada
+ * (início futuro é antecipado para agora; fim posterior é mantido).
  */
 export async function liberarAluno(
   codigocurso: number,
@@ -217,13 +219,15 @@ export async function liberarAluno(
       // Atualizar registro existente
       result = await db.query(`
         UPDATE escopo_regra
-        SET datafim = CURRENT_TIMESTAMP + interval '23 hours 59 minutes'
+        SET datainicio = LEAST(datainicio, LOCALTIMESTAMP),
+            datafim = GREATEST(datafim, LOCALTIMESTAMP + interval '23 hours 59 minutes')
         WHERE codigocurso = $1
           AND identificadorpersona = $2
           AND codigocampus = $3
           AND codigoperiodoletivo = $4
           AND codigonivelcurso = 1
           AND codigoregra = 'a511dd31-b291-4b09-a94f-52e95936d418'
+        RETURNING to_char(datafim, 'DD/MM/YYYY HH24:MI') AS fim
       `, [codigocurso, identificadorpersona, codigocampus, codigoperiodoletivo])
     } else {
       // Criar novo registro
@@ -245,13 +249,14 @@ export async function liberarAluno(
           CURRENT_TIMESTAMP + interval '23 hours 59 minutes',
           true, nextval('servicorematriculaadministrativo.s_grupo_soft_launch'), 1, $4
         )
+        RETURNING to_char(datafim, 'DD/MM/YYYY HH24:MI') AS fim
       `, [codigocurso, identificadorpersona, codigocampus, codigoperiodoletivo])
     }
 
     if (result.rowCount && result.rowCount > 0) {
       return {
         success: true,
-        message: `Aluno liberado com sucesso! Período de liberação: 1 dia (${hasRecord ? 'atualizado' : 'criado'})`,
+        message: `Aluno liberado com sucesso até ${result.rows[0].fim} (regra ${hasRecord ? 'atualizada' : 'criada'})`,
         affectedRows: result.rowCount
       }
     } else {
@@ -328,6 +333,7 @@ export async function unlockStudent(
  */
 export interface EscopoRegraAnterior {
   existe: boolean
+  datainicio: Date | null
   datafim: Date | null
 }
 
@@ -347,17 +353,17 @@ export async function lerEscopoRegra(
   codigoperiodoletivo: number
 ): Promise<EscopoRegraAnterior> {
   const result = await getDb().query(
-    `SELECT datafim FROM escopo_regra WHERE ${FILTRO_ESCOPO} ORDER BY datafim DESC LIMIT 1`,
+    `SELECT datainicio, datafim FROM escopo_regra WHERE ${FILTRO_ESCOPO} ORDER BY datafim DESC LIMIT 1`,
     [codigocurso, identificadorpersona, codigocampus, codigoperiodoletivo]
   )
-  if (result.rows.length === 0) return { existe: false, datafim: null }
-  return { existe: true, datafim: result.rows[0].datafim ?? null }
+  if (result.rows.length === 0) return { existe: false, datainicio: null, datafim: null }
+  return { existe: true, datainicio: result.rows[0].datainicio ?? null, datafim: result.rows[0].datafim ?? null }
 }
 
 /**
  * Devolve a combinação ao estado lido por lerEscopoRegra:
  * - não existia: apaga a linha criada por liberarAluno;
- * - existia: volta o datafim anterior.
+ * - existia: volta o datainicio e o datafim anteriores.
  */
 export async function restaurarEscopoRegra(
   codigocurso: number,
@@ -368,7 +374,7 @@ export async function restaurarEscopoRegra(
 ): Promise<number> {
   const chave = [codigocurso, identificadorpersona, codigocampus, codigoperiodoletivo]
   const result = anterior.existe
-    ? await getDb().query(`UPDATE escopo_regra SET datafim = $5 WHERE ${FILTRO_ESCOPO}`, [...chave, anterior.datafim])
+    ? await getDb().query(`UPDATE escopo_regra SET datainicio = $5, datafim = $6 WHERE ${FILTRO_ESCOPO}`, [...chave, anterior.datainicio, anterior.datafim])
     : await getDb().query(`DELETE FROM escopo_regra WHERE ${FILTRO_ESCOPO}`, chave)
   return result.rowCount ?? 0
 }

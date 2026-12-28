@@ -271,6 +271,16 @@ const dataHora = (iso?: string) => iso ? new Date(iso).toLocaleString('pt-BR', {
                 <div class="font-mono text-xs text-gray-500">
                   {{ c.id }} · base: {{ c.base }}
                 </div>
+                <UBadge
+                  v-if="c.verifica === 'decisao'"
+                  color="neutral"
+                  variant="outline"
+                  size="xs"
+                  class="mt-1"
+                  title="Confere só a decisão de tela: a página sai sozinha porque a gravação base não tem os dados dela (ex.: ofertas de disciplina)"
+                >
+                  só a decisão de tela
+                </UBadge>
                 <div v-if="!executaveis.has(c.id)" class="text-xs text-warning">
                   sem a gravação base nesta máquina
                 </div>

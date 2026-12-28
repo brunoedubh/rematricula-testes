@@ -10,6 +10,10 @@
 //   3. regra     o front parou na tela que a regra manda?
 //   4. rota, textos, botões, desabilitados, naoDeve: o que o catálogo pede na tela.
 //   5. api       chamadas que a gravação não tem (ressalva: não reprova).
+//
+// verifica: 'decisao' (combinações): confere só a DECISÃO de tela. Passa se o front passou pela tela da regra,
+// mesmo que a página tenha saído depois (dado montado sem as ofertas: UC, core e pendência acadêmica voltam
+// ao resumo quando não há disciplina para escolher). A saída vira ressalva.
 import fs from 'node:fs';
 import { test, expect } from './gif.mjs';
 import { rotaRelativa } from './apoio.mjs';
@@ -32,6 +36,10 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
   const lista = [];
   const rotaAtual = () => rotaRelativa(page.url(), baseURL);
 
+  function registrar(item) {
+    lista.push(item);
+  }
+
   async function checar(tipo, descricao, fn, extra = {}) {
     try {
       await test.step(descricao, fn);
@@ -43,11 +51,15 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
 
   const declaradas = regrasDeclaradas(cenario.regra);
   const esperado = cenario.esperado ?? {};
+  const soDecisao = cenario.verifica === 'decisao';
+  const rotas = () => reprodutor?.rotas ?? [];
+  /** Modo decisão: a primeira rota visitada que casa; senão, a atual */
+  const rotaConferida = re => (soDecisao ? rotas().find(r => re.test(r)) : undefined) ?? rotaAtual();
 
   // 1. Massa: o aluno (ou o dado montado) é mesmo do cenário?
   if (declaradas.length) {
     const ok = declaradas.includes(oraculo.regra.id);
-    lista.push({
+    await registrar({
       tipo: 'massa',
       descricao: `O dado do aluno cai na regra do cenário (${declaradas.join(' ou ')})`,
       ok,
@@ -62,7 +74,7 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
   if (esperado.rota) {
     let ok = false;
     try { ok = new RegExp(esperado.rota, 'i').test(oraculo.rota); } catch { ok = false; }
-    lista.push({
+    await registrar({
       tipo: 'catalogo',
       descricao: 'A tela esperada no catálogo é a que a regra manda',
       ok,
@@ -73,19 +85,31 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
   }
 
   // 3. O front seguiu a regra? (espera a navegação assentar até a tela da regra)
-  await checar('regra', `Front para na tela da regra "${oraculo.regra.titulo}"`, async () => {
-    await expect.poll(rotaAtual, { message: 'tela obtida', timeout: 10_000 }).toMatch(new RegExp(`^${escapar(oraculo.rota)}/?(?:[?#].*)?$`, 'i'));
+  const reRegra = new RegExp(`^${escapar(oraculo.rota)}/?(?:[?#].*)?$`, 'i');
+  await checar('regra', soDecisao ? `Front decide pela tela da regra "${oraculo.regra.titulo}"` : `Front para na tela da regra "${oraculo.regra.titulo}"`, async () => {
+    await expect.poll(() => rotaConferida(reRegra), { message: 'tela obtida', timeout: 10_000 }).toMatch(reRegra);
   }, { esperado: oraculo.rota });
   const ultima = lista[lista.length - 1];
-  ultima.obtido = rotaAtual();
+  ultima.obtido = rotaConferida(reRegra);
   ultima.ok = ultima.ok && mesmaRota(ultima.obtido, oraculo.rota);
 
   // 4. O que o catálogo pede na tela.
   if (esperado.rota) {
+    const re = new RegExp(esperado.rota, 'i');
     await checar('rota', `Tela esperada no catálogo: ${esperado.rota}`, async () => {
-      await expect.poll(rotaAtual, { timeout: 5_000 }).toMatch(new RegExp(esperado.rota, 'i'));
+      await expect.poll(() => rotaConferida(re), { timeout: 5_000 }).toMatch(re);
     }, { esperado: esperado.rota });
-    lista[lista.length - 1].obtido = rotaAtual();
+    lista[lista.length - 1].obtido = rotaConferida(re);
+  }
+  if (soDecisao && !mesmaRota(rotaAtual(), oraculo.rota)) {
+    await registrar({
+      tipo: 'decisao',
+      descricao: 'Só a decisão de tela é conferida (dado montado)',
+      ok: false,
+      ressalva: true,
+      obtido: rotas().join(' → '),
+      erro: `A página saiu de ${oraculo.rota} para ${rotaAtual()}: a gravação base não tem os dados dessa tela (ex.: ofertas de disciplina). A decisão do front estava certa; o conteúdo da tela não foi testado.`,
+    });
   }
   for (const t of esperado.textos ?? []) {
     await checar('texto', `Mostra o texto "${t}"`, () => expect(page.getByText(t).first()).toBeVisible());
@@ -106,7 +130,7 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
   // 5. Saúde da reprodução: chamada sem gravação é ressalva (não reprova), mas aparece.
   const semGravacao = [...new Set(reprodutor?.semGravacao ?? [])];
   if (semGravacao.length) {
-    lista.push({
+    await registrar({
       tipo: 'api',
       descricao: `${semGravacao.length} chamada(s) de API sem resposta gravada`,
       ok: false,
@@ -118,7 +142,7 @@ export async function verificarTela({ page, baseURL, info, cenario, oraculo, rep
 
   info.annotations.push({ type: 'rota-esperada', description: esperado.rota ?? oraculo.rota });
   info.annotations.push({ type: 'rota-regra', description: oraculo.rota });
-  info.annotations.push({ type: 'rota-obtida', description: rotaAtual() });
+  info.annotations.push({ type: 'rota-obtida', description: soDecisao ? rotaConferida(reRegra) : rotaAtual() });
   info.annotations.push({ type: 'regra', description: JSON.stringify({ declarada: declaradas, ...oraculo }) });
   info.annotations.push({ type: 'verificacoes', description: JSON.stringify(lista) });
   for (const k of semGravacao) info.annotations.push({ type: 'sem-gravacao', description: k });

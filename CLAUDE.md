@@ -26,7 +26,7 @@ Nuxt 4 full-stack app — frontend and server API in the same project. UI built 
 - **`server/utils/`** — Core server utilities (auto-imported by Nitro): `azure-token.ts`, `databricks.ts`, `db_soft.ts`, `encryption.ts`, `session.ts`, `token-cache.ts`, `url-builder.ts`
 - **`types/`** — Shared TypeScript types (re-exported via `types/index.ts`)
 - **`composables/`** — Vue composables at project root (`useAuth.ts`, `useTokens.ts`)
-- **`database/`** — SQL schema definitions (`schema.sql` covers Databricks/Hive and PostgreSQL tables)
+- **`database/`** — SQL schema definitions (`schema.sql` covers Databricks/Hive and PostgreSQL tables; `tb_alunos_rem.sql` has the `wv_alunos_rem` view and the Job that materializes it)
 
 ### App-specific UI components (`app/components/app/`)
 
@@ -69,7 +69,8 @@ Sessions are stored in a `Map<string, SessionUser>` in `server/utils/session.ts`
 ### Data sources
 
 **Databricks** (`server/utils/databricks.ts`):
-- Reads from `sb_jira.wv_alunos_rem` view via Databricks SQL Statement Execution API
+- The app reads the `sb_jira.tb_alunos_rem` table (`TABELA_ALUNOS_REM` in `databricks.ts`) via Databricks SQL Statement Execution API: student search, student details and E2E candidates
+- That table is a snapshot of the `sb_jira.wv_alunos_rem` view (which holds the rules), rebuilt by a Databricks Job with `CREATE OR REPLACE TABLE` (`database/tb_alunos_rem.sql`). The app never reads the view (slow); rule changes go in the view, and show up after the next Job run
 - Authentication uses Personal Access Token (PAT) directly
 - Query results mapped positionally from `data_array` to `Aluno` type
 - Access via `server/repositories/databricksRepository.ts` from API routes
@@ -78,7 +79,7 @@ Sessions are stored in a `Map<string, SessionUser>` in `server/utils/session.ts`
 - `pg` connection pool to the softlaunch service DB
 - Table `escopo_regra` manages student access permissions (soft launch rules)
 - A student is **liberated** when a record exists with `codigoregra = 'a511dd31-b291-4b09-a94f-52e95936d418'` and the current date falls within `datainicio`–`datafim`
-- `liberarAluno()` inserts/updates a 23h59 permission window; `unlockStudent()` ends it
+- `liberarAluno()` inserts a 23h59 permission window or widens the existing one (brings a future `datainicio` to now, never shortens `datafim`); `unlockStudent()` ends it
 - Access via `server/repositories/softLaunchRepository.ts` from API routes
 
 ### Server API endpoints
@@ -88,7 +89,8 @@ Sessions are stored in a `Map<string, SessionUser>` in `server/utils/session.ts`
 | POST | `/api/auth/login` | Login with Microsoft ROPC |
 | POST | `/api/auth/logout` | Logout, clears session & token cache |
 | GET  | `/api/auth/me` | Validate current session |
-| POST | `/api/students/search` | Search students in Databricks |
+| POST | `/api/students/search` | Search students in Databricks (`tb_alunos_rem`) |
+| POST | `/api/students/detalhes` | Enrollment indicators (schedule, main offer) of one student from `tb_alunos_rem`, loaded when the details modal opens |
 | POST | `/api/students/block-status` | Check soft launch block status |
 | POST | `/api/students/liberar` | Liberate student in soft launch |
 | POST | `/api/students/unlock` | Block/end liberation in soft launch |

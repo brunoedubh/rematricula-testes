@@ -122,3 +122,9 @@ export interface SearchResponse {
   page: number
   totalPages: number
 }
+
+/** Indicadores que dependem das matrículas: buscados só ao abrir os detalhes */
+export interface AlunoIndicadoresMatricula {
+  IND_CONFIRMADO_OFERTA_PRINC: 'S' | 'N'
+  IND_POSSUI_HORARIO: 'S' | 'N'
+}

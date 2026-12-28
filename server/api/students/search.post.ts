@@ -21,7 +21,7 @@ export default defineEventHandler(async (event): Promise<StudentSearchResponse> 
     const body = await readBody(event) as StudentSearchRequest
 
     // Validação básica
-    if (!body.searchTerm && !body.studentCode && !body.studentRA && !body.course && !body.marca && !body.persona && !body.categoriaGrade && !body.IND_CONTRATO_ASSINADO && !body.IND_CONTRATO_LIBERADO ) {
+    if (!body.searchTerm && !body.studentCode && !body.studentRA && !body.course && !body.marca && !body.persona && !body.categoriaGrade && !body.IND_CONTRATO_ASSINADO && !body.IND_CONTRATO_LIBERADO && !body.IND_FORMANDO && !body.IND_DEPENDENCIA) {
       throw createError({
         statusCode: 400,
         message: 'Termo de busca ou código do aluno são obrigatórios'

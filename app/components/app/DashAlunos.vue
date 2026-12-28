@@ -17,7 +17,9 @@ const searchForm = reactive<StudentSearchRequest>({
   status: '',
   IND_CONTRATO_ASSINADO: '',
   IND_CALOURO: 'N',
-  IND_CONTRATO_LIBERADO: 'S'
+  IND_CONTRATO_LIBERADO: 'S',
+  IND_FORMANDO: undefined,
+  IND_DEPENDENCIA: undefined
 })
 
 const searching = ref(false)
@@ -27,7 +29,7 @@ const hasSearched = ref(false)
 
 // Função de busca principal
 async function performSearch() {
-  if (!searchForm.studentCode && !searchForm.searchTerm && !searchForm.studentRA && !searchForm.course && !searchForm.marca && !searchForm.persona && !searchForm.IND_CONTRATO_ASSINADO) {
+  if (!searchForm.studentCode && !searchForm.searchTerm && !searchForm.studentRA && !searchForm.course && !searchForm.marca && !searchForm.persona && !searchForm.IND_CONTRATO_ASSINADO && !searchForm.IND_FORMANDO && !searchForm.IND_DEPENDENCIA) {
     searchError.value = 'Informe pelo menos um critério de busca'
     return
   }
@@ -74,6 +76,8 @@ function clearSearch() {
   searchForm.IND_CONTRATO_ASSINADO = ''
   searchForm.IND_CALOURO = 'N'
   searchForm.IND_CONTRATO_LIBERADO = 'S'
+  searchForm.IND_FORMANDO = undefined
+  searchForm.IND_DEPENDENCIA = undefined
   searchResults.value = []
   searchError.value = null
   hasSearched.value = false

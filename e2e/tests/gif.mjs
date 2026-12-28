@@ -9,11 +9,13 @@ import gifenc from 'gifenc';
 const { GIFEncoder, quantize, applyPalette } = gifenc;
 
 /** Desliga com E2E_GIF=0. */
-const LIGADO = process.env.E2E_GIF !== '0';
+export const LIGADO = process.env.E2E_GIF !== '0';
 const MAX_QUADROS = 120;
-const ATRASO_MIN = 40; // ms (o GIF arredonda para centésimos)
-const ATRASO_MAX = 2500;
-const SEGURA_FIM = 2000; // última tela fica mais tempo antes de repetir
+// O teste roda sobre gravação: as telas trocam em milissegundos. O GIF não é tempo real, é ritmo de leitura.
+const TRANSICAO = 120; // ms: quadro que durou menos que isto é carregamento/animação, sai do GIF
+const ATRASO_MIN = 900; // cada tela que fica no GIF aparece pelo menos isto
+const ATRASO_MAX = 3000;
+const SEGURA_FIM = 4000; // última tela fica mais tempo antes de repetir
 
 export const test = base.extend({
   gravarGif: [async ({ page, browserName }, use, info) => {
@@ -54,6 +56,13 @@ export { expect } from '@playwright/test';
 export function montarGif(quadros) {
   // Atraso de cada quadro = tempo até o próximo (o screencast só manda quadro quando a tela muda).
   let lista = quadros.map((q, i) => ({ ...q, atraso: i + 1 < quadros.length ? quadros[i + 1].t - q.t : SEGURA_FIM }));
+  // Quadros de passagem (spinner, meio de animação) somem; o tempo deles fica com a tela anterior.
+  lista = lista.reduce((fica, q, i) => {
+    const ultimo = i === lista.length - 1;
+    if (!ultimo && fica.length && q.atraso < TRANSICAO) fica[fica.length - 1].atraso += q.atraso;
+    else fica.push(q);
+    return fica;
+  }, []);
   // Muitos quadros: junta os vizinhos somando o tempo, para o arquivo não crescer demais.
   if (lista.length > MAX_QUADROS) {
     const passo = Math.ceil(lista.length / MAX_QUADROS);
@@ -76,7 +85,7 @@ export function montarGif(quadros) {
     const rgba = img.width === largura && img.height === altura ? img.data : ajustar(img, largura, altura);
     const paleta = quantize(rgba, 256);
     const indices = applyPalette(rgba, paleta);
-    const atraso = Math.min(ATRASO_MAX, Math.max(ATRASO_MIN, Math.round(q.atraso)));
+    const atraso = q === lista[lista.length - 1] ? SEGURA_FIM : Math.min(ATRASO_MAX, Math.max(ATRASO_MIN, Math.round(q.atraso)));
     gif.writeFrame(indices, largura, altura, { palette: paleta, delay: atraso, repeat: 0 });
   }
   gif.finish();

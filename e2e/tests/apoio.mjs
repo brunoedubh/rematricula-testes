@@ -69,6 +69,9 @@ export async function reproduzir(page, arquivo) {
     if (req.method() === 'OPTIONS') {
       return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': '*', 'access-control-allow-headers': req.headers()['access-control-request-headers'] || '*' } });
     }
+    // Só chamadas de API. No Vite em modo dev os fontes também têm "/services/" no caminho
+    // (ex.: /src/services/AlunoService.ts) e não podem ser abortados.
+    if (!['fetch', 'xhr'].includes(req.resourceType())) return route.fallback();
     const k = chave(req.method(), req.url());
     const fila = filas.get(k);
     if (!fila) { semGravacao.push(k); return route.abort(); }
@@ -108,6 +111,14 @@ export async function abrirComGravacao(page, idCenario, codigo, baseURL, opcoes 
   // Bloqueia tudo que sai da origem do front (exceto fontes). A rota da API, registrada depois, tem prioridade.
   await page.route(u => u.origin !== origem && !/fonts\.(googleapis|gstatic)/.test(u.host), r => r.abort());
   const reprodutor = await reproduzir(page, arquivo);
+  // Rotas por onde o front passou (inclui navegação do router, sem recarregar): a página pode decidir sair
+  // depois que a guarda de rota decidiu (ex.: tela de escolha sem ofertas na gravação volta ao resumo).
+  reprodutor.rotas = [];
+  page.on('framenavigated', f => {
+    if (f !== page.mainFrame()) return;
+    const r = rotaRelativa(f.url(), baseURL);
+    if (reprodutor.rotas[reprodutor.rotas.length - 1] !== r) reprodutor.rotas.push(r);
+  });
   if (opcoes.ajusteInformacoes) {
     const ajuste = opcoes.ajusteInformacoes;
     reprodutor.ajustar((k, json) => (/ObterInformacoesAluno/i.test(k) && json && typeof json === 'object' ? { ...json, ...ajuste } : json));

@@ -7,7 +7,7 @@ export type StatusCenarioE2e = 'gravado' | 'a-gravar' | 'a-confirmar' | 'nao-enc
 export type FonteCenarioE2e = 'databricks' | 'manual'
 
 /**
- * Colunas da sb_jira.wv_alunos_rem aceitas no WHERE dos cenários (conferidas com DESCRIBE em 11/11/2026).
+ * Colunas da sb_jira.tb_alunos_rem (foto da wv_alunos_rem) aceitas no WHERE dos cenários (conferidas com DESCRIBE em 11/11/2026).
  * O servidor só aceita estas colunas; a tela usa a descrição para explicar cada uma.
  * Os IND_* são texto 'S'/'N'. A view NÃO tem IND_CONFIRMADO_UCDP, IND_CONFIRMADO_CORE nem IND_*_PEND_ACAD_E2A2.
  */
@@ -158,6 +158,8 @@ export interface CombinacaoE2e {
   /** A que deve vencer */
   regra: string
   esperado?: EsperadoE2e
+  /** 'decisao': confere só a decisão de tela (a página pode sair depois, sem os dados da gravação base) */
+  verifica?: 'decisao'
 }
 
 export interface RespostaRegrasE2e {
@@ -334,7 +336,7 @@ export type SituacaoTesteE2e = 'passou' | 'falhou' | 'massa-invalida' | 'instave
  * na tela da regra; rota/texto/botao/desabilitado/nao-deve: o que o catálogo pede; api: ressalva.
  */
 export interface VerificacaoE2e {
-  tipo: 'massa' | 'catalogo' | 'regra' | 'rota' | 'texto' | 'botao' | 'desabilitado' | 'nao-deve' | 'api'
+  tipo: 'massa' | 'catalogo' | 'regra' | 'rota' | 'texto' | 'botao' | 'desabilitado' | 'nao-deve' | 'api' | 'decisao'
   descricao: string
   ok: boolean
   /** Não reprova o teste, só alerta */

@@ -24,6 +24,8 @@ export interface StudentSearchRequest {
   IND_CONTRATO_ASSINADO?: string
   IND_CALOURO?: 'S' | 'N'
   IND_CONTRATO_LIBERADO?: 'S' | 'N'
+  IND_FORMANDO?: 'S' | 'N'
+  IND_DEPENDENCIA?: 'S' | 'N'
   environment?: 'dev' | 'hml' | 'prod'
   bloqueado?: 'bloqueados' | 'desbloqueados' | 'todos'
 }

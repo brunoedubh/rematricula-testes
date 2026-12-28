@@ -16,7 +16,7 @@ npm run relatorio              # relatório HTML com capturas
 
 Por padrão os testes rodam contra o Vue 2 publicado em HML. Para rodar contra outro endereço (por exemplo, o Vue 3 local), defina `ALVO` no `.env.local`:
 ```
-ALVO=http://localhost:5173/rematricula/
+ALVO=http://localhost:8080/rematricula/
 ```
 
 Outras opções (também usadas pela aba **Execução** da tela "Cenários E2E"):

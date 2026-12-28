@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Aluno } from '../../../types'
+import type { Aluno, AlunoIndicadoresMatricula } from '../../../types'
 
 const props = defineProps<{
   student: Aluno | null
@@ -27,15 +27,47 @@ const blockStatus = ref<{ bloqueado: boolean; dataFimBloqueio?: string } | null>
 
 const loadingEnvironment = ref<'dev' | 'hml' | 'prod' | null>(null)
 
-// Buscar status de bloqueio quando o modal abrir
+// Indicadores de matrícula: não vêm na busca (são lentos), só ao abrir o modal
+const indicadores = ref<AlunoIndicadoresMatricula | null>(null)
+const erroIndicadores = ref(false)
+
+// Buscar status de bloqueio e indicadores quando o modal abrir
 watch(() => props.student, async (newStudent) => {
   if (newStudent) {
-    await fetchBlockStatus()
+    await Promise.all([fetchBlockStatus(), fetchIndicadores()])
   } else {
     // Limpar status quando fechar
     blockStatus.value = null
+    indicadores.value = null
   }
 }, { immediate: true })
+
+async function fetchIndicadores() {
+  const aluno = props.student
+  if (!aluno) return
+
+  indicadores.value = null
+  erroIndicadores.value = false
+  try {
+    const resposta = await $fetch<AlunoIndicadoresMatricula>('/api/students/detalhes', {
+      method: 'POST',
+      body: {
+        codigoaluno: aluno.COD_ALUNO,
+        codigoperiodoletivo: aluno.COD_PERIODO_LETIVO
+      }
+    })
+    // Ignora a resposta se o modal já fechou ou trocou de aluno
+    if (props.student === aluno) indicadores.value = resposta
+  } catch (error) {
+    console.error('Erro ao buscar indicadores de matrícula:', error)
+    if (props.student === aluno) erroIndicadores.value = true
+  }
+}
+
+function statusIndicador(valor?: 'S' | 'N') {
+  if (!valor) return erroIndicadores.value ? 'unknown' : 'loading'
+  return valor === 'S' ? 'complete' : 'incomplete'
+}
 
 async function fetchBlockStatus() {
   if (!props.student) return
@@ -198,7 +230,7 @@ const stepperItems = computed(() => {
     {
       label: 'Horário',
       description: 'Possui Horário',
-      status: props.student.IND_POSSUI_HORARIO === 'S' ? 'complete' : 'incomplete',
+      status: statusIndicador(indicadores.value?.IND_POSSUI_HORARIO),
       icon: 'i-heroicons-clock'
     },
     {
@@ -228,7 +260,7 @@ const stepperItems = computed(() => {
     {
       label: 'Oferta principal',
       description: 'Confirmação',
-      status: props.student.IND_CONFIRMADO_OFERTA_PRINC === 'S' ? 'complete' : 'incomplete',
+      status: statusIndicador(indicadores.value?.IND_CONFIRMADO_OFERTA_PRINC),
       icon: 'i-heroicons-calendar-days'
     },    
     {
@@ -344,7 +376,20 @@ v-if="student"
             <h4 class="text-sm font-semibold text-gray-900 dark:text-gray-100">
               Progresso da Rematrícula
             </h4>
-            <UBadge :color="processCompletionPercentage === 100 ? 'success' : 'warning'" variant="subtle">
+            <UBadge v-if="!indicadores && !erroIndicadores" color="neutral" variant="subtle">
+              Carregando...
+            </UBadge>
+            <UButton
+              v-else-if="erroIndicadores"
+              color="error"
+              variant="soft"
+              size="xs"
+              icon="i-heroicons-arrow-path"
+              @click="fetchIndicadores"
+            >
+              Horário e oferta não carregaram. Tentar de novo
+            </UButton>
+            <UBadge v-else :color="processCompletionPercentage === 100 ? 'success' : 'warning'" variant="subtle">
               {{ processCompletionPercentage }}% completo
             </UBadge>
           </div>
@@ -372,8 +417,8 @@ v-if="student"
                     : 'bg-gray-200 border-gray-300 dark:bg-gray-700 dark:border-gray-600'"
                 >
                   <UIcon
-                    :name="item.status === 'complete' ? 'i-heroicons-check' : item.icon"
-                    :class="item.status === 'complete' ? 'text-white' : 'text-gray-400 dark:text-gray-500'"
+                    :name="item.status === 'complete' ? 'i-heroicons-check' : item.status === 'loading' ? 'i-heroicons-arrow-path' : item.status === 'unknown' ? 'i-heroicons-question-mark-circle' : item.icon"
+                    :class="[item.status === 'complete' ? 'text-white' : 'text-gray-400 dark:text-gray-500', { 'animate-spin': item.status === 'loading' }]"
                     class="w-5 h-5"
                   />
                 </div>

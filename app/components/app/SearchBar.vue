@@ -63,6 +63,16 @@ const TipoAlunoOptions = ref<SelectItem[]>([
   { label: 'Veterano', value: 'N' }
 ])
 
+const formandoOptions = ref<SelectItem[]>([
+  { label: 'Formando', value: 'S' },
+  { label: 'Não formando', value: 'N' }
+])
+
+const dependenciaOptions = ref<SelectItem[]>([
+  { label: 'Com dependência', value: 'S' },
+  { label: 'Sem dependência', value: 'N' }
+])
+
 function handleSearch() {
   emit('search')
 }
@@ -165,6 +175,20 @@ function handleClear() {
           :items="TipoAlunoOptions"
           size="lg"
           placeholder="Tipo Aluno"
+          clearable
+        />
+        <USelect
+          v-model="searchForm.IND_FORMANDO"
+          :items="formandoOptions"
+          size="lg"
+          placeholder="Formando"
+          clearable
+        />
+        <USelect
+          v-model="searchForm.IND_DEPENDENCIA"
+          :items="dependenciaOptions"
+          size="lg"
+          placeholder="Dependência (DP)"
           clearable
         />
       </div>

@@ -62,7 +62,7 @@ export default defineNuxtConfig({
     // Esteira do e2e: só roda se DB_SOFT_HOST for este host (HML)
     e2eDbSoftHostHml: process.env.E2E_DB_SOFT_HOST_HML || '',
     // Aba Execução do e2e: endereço do Vue 3 rodando local (alvo "local")
-    e2eAlvoLocal: process.env.E2E_ALVO_LOCAL || 'http://localhost:5173/rematricula/',
+    e2eAlvoLocal: process.env.E2E_ALVO_LOCAL || 'http://localhost:8080/rematricula/',
 
     allowedDomain: process.env.ALLOWED_DOMAIN || 'animaeducacao.com.br',
 

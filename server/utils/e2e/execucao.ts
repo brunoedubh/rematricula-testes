@@ -43,13 +43,13 @@ function registrar(linha: string): void {
   if (estado.log.length > MAX_LOG) estado.log.splice(0, estado.log.length - MAX_LOG)
 }
 
-/** Alvos da suíte. O Vue 3 local fica em E2E_ALVO_LOCAL (padrão: vite em localhost:5173). */
+/** Alvos da suíte. O Vue 3 local fica em E2E_ALVO_LOCAL (padrão: localhost:8080). */
 export function alvosE2e(): AlvoE2e[] {
   const config = useRuntimeConfig()
   const barra = (u: string) => u.endsWith('/') ? u : `${u}/`
   return [
     { nome: 'hml', rotulo: 'HML (Vue 2 publicado)', url: barra(String(config.urlBaseHml)) },
-    { nome: 'local', rotulo: 'Local (Vue 3)', url: barra(String(config.e2eAlvoLocal || 'http://localhost:5173/rematricula/')) },
+    { nome: 'local', rotulo: 'Local (Vue 3)', url: barra(String(config.e2eAlvoLocal || 'http://localhost:8080/rematricula/')) },
     { nome: 'dev', rotulo: 'DEV', url: barra(String(config.urlBaseDev)) }
   ]
 }

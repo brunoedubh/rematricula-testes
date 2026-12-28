@@ -155,7 +155,8 @@ export const TIPO_VERIFICACAO_E2E: Record<VerificacaoE2e['tipo'], string> = {
   'botao': 'Botão',
   'desabilitado': 'Desabilitado',
   'nao-deve': 'Não deve',
-  'api': 'API'
+  'api': 'API',
+  'decisao': 'Só decisão'
 }
 
 /** Mesma tela? Só o caminho, sem diferenciar maiúsculas, sem query e sem barra final (como e2e/regras/regras.mjs) */

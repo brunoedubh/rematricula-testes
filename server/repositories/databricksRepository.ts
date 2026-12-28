@@ -1,5 +1,5 @@
-import type { StudentSearchRequest, Aluno } from '../../types'
-import { getDatabricksConfig, searchStudentsInDatabricks, searchCandidatesInDatabricks, type CandidatoE2e } from '../utils/databricks'
+import type { StudentSearchRequest, Aluno, AlunoIndicadoresMatricula } from '../../types'
+import { getDatabricksConfig, searchStudentsInDatabricks, searchStudentDetailsInDatabricks, searchCandidatesInDatabricks, type CandidatoE2e } from '../utils/databricks'
 
 /**
  * Repository para operações com Databricks
@@ -32,6 +32,17 @@ export async function findStudentByCode(
 ): Promise<Aluno | null> {
   const students = await findStudents({ studentCode }, userEmail)
   return students[0] ?? null
+}
+
+/**
+ * Indicadores que dependem das matrículas, fora da lista por serem caros
+ */
+export async function findStudentDetails(
+  codAluno: number,
+  codPeriodoLetivo: number
+): Promise<AlunoIndicadoresMatricula> {
+  const config = useRuntimeConfig()
+  return await searchStudentDetailsInDatabricks(getDatabricksConfig(config), codAluno, codPeriodoLetivo)
 }
 
 /**

@@ -123,3 +123,14 @@ for (const c of catalogo.cenarios.filter(x => x.status === 'gravado' && x.regra)
     assert.ok([].concat(c.regra).includes(r.regra.id), `regra do aluno: ${r.regra.id}`);
   });
 }
+
+// Combinações com a gravação base local: o oráculo, sobre o dado montado, escolhe a regra que a combinação declara.
+const { combinacoes: COMBINACOES } = JSON.parse(fs.readFileSync(new URL('../cenarios/combinacoes.json', import.meta.url), 'utf8'));
+for (const c of COMBINACOES) {
+  const arquivo = new URL(`../gravacoes/${c.base}.har`, import.meta.url);
+  test(`combinação ${c.id} cai na regra declarada`, { skip: !fs.existsSync(arquivo) && 'sem a gravação base' }, () => {
+    const r = avaliarHar(JSON.parse(fs.readFileSync(arquivo, 'utf8')), c.ajuste);
+    assert.equal(r.regra.id, c.regra);
+    assert.deepEqual(r.avisos.filter(a => a.startsWith('Dado impossível')), []);
+  });
+}

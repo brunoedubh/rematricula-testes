@@ -1,4 +1,4 @@
-import type { StudentSearchRequest, Aluno, DatabricksConfig, DatabricksQueryResponse } from '../../types'
+import type { StudentSearchRequest, Aluno, AlunoIndicadoresMatricula, DatabricksConfig, DatabricksQueryResponse } from '../../types'
 
 /**
  * Cliente para integração com Databricks SQL
@@ -38,6 +38,27 @@ function sanitizeNumber(input: string | number | undefined): number | null {
   }
 
   return num
+}
+
+/**
+ * Foto materializada da sb_jira.wv_alunos_rem, reconstruída por um Job no Databricks
+ * (database/tb_alunos_rem.sql). A view guarda as regras; o app só lê a tabela.
+ */
+export const TABELA_ALUNOS_REM = 'sb_jira.tb_alunos_rem'
+
+/**
+ * Indicadores de matrícula de um aluno no período, já calculados na tabela.
+ * Agregado: devolve sempre uma linha, com 'N' quando o aluno não está na tabela.
+ */
+export function buildStudentDetailsQuery(codAluno: number, codPeriodoLetivo: number): string {
+  return `
+    SELECT
+      COALESCE(MAX(IND_CONFIRMADO_OFERTA_PRINC), 'N') AS IND_CONFIRMADO_OFERTA_PRINC,
+      COALESCE(MAX(IND_POSSUI_HORARIO), 'N') AS IND_POSSUI_HORARIO
+    FROM ${TABELA_ALUNOS_REM}
+    WHERE COD_ALUNO = ${Math.trunc(codAluno)}
+      AND COD_PERIODO_LETIVO = ${Math.trunc(codPeriodoLetivo)}
+  `.trim()
 }
 
 /**
@@ -138,6 +159,14 @@ export function buildStudentSearchQuery(searchParams: StudentSearchRequest): str
     }
   }
 
+  if (searchParams.IND_FORMANDO === 'S' || searchParams.IND_FORMANDO === 'N') {
+    conditions.push(`IND_FORMANDO = '${searchParams.IND_FORMANDO}'`)
+  }
+
+  if (searchParams.IND_DEPENDENCIA === 'S' || searchParams.IND_DEPENDENCIA === 'N') {
+    conditions.push(`IND_DEPENDENCIA = '${searchParams.IND_DEPENDENCIA}'`)
+  }
+
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
   return `
@@ -163,16 +192,10 @@ export function buildStudentSearchQuery(searchParams: StudentSearchRequest): str
       COD_CURSO,
       COD_TPO_PERSONA,
       COD_CATEGORIA_GRADE,
-      IND_CONFIRMADO_OFERTA_PRINC,
-      IND_OFERTA_UCDP,
-      IND_OFERTA_CORE,
-      QTDE_DP_NA_MAT,
-      IND_POSSUI_HORARIO,
-      IND_NAO_POSSUI_HORARIO,
       IND_CONTRATO_LIBERADO,
       IND_CONTRATO_ASSINADO,
       NUM_CPF
-    FROM sb_jira.wv_alunos_rem
+    FROM ${TABELA_ALUNOS_REM}
     ${whereClause}
     ORDER BY NOM_ALUNO ASC
     LIMIT 10
@@ -269,15 +292,9 @@ export function parseStudentResults(data: DatabricksQueryResponse): Aluno[] {
       COD_CURSO: row[18],
       COD_TPO_PERSONA: row[19],
       COD_CATEGORIA_GRADE: row[20],
-      IND_CONFIRMADO_OFERTA_PRINC: row[21],
-      IND_OFERTA_UCDP: row[22],
-      IND_OFERTA_CORE: row[23],
-      QTDE_DP_NA_MAT: row[24],
-      IND_POSSUI_HORARIO: row[25],
-      IND_NAO_POSSUI_HORARIO: row[26],
-      IND_CONTRATO_LIBERADO: row[27],
-      IND_CONTRATO_ASSINADO: row[28],
-      NUM_CPF: row[29]
+      IND_CONTRATO_LIBERADO: row[21],
+      IND_CONTRATO_ASSINADO: row[22],
+      NUM_CPF: row[23]
     }) as Aluno)
   } catch (error) {
     console.error('Error parsing student results:', error)
@@ -389,6 +406,28 @@ export async function searchStudentsInDatabricks(
 }
 
 /**
+ * Busca os indicadores de matrícula de um aluno (complemento da lista, ao abrir os detalhes)
+ */
+export async function searchStudentDetailsInDatabricks(
+  config: DatabricksConfig,
+  codAluno: number,
+  codPeriodoLetivo: number
+): Promise<AlunoIndicadoresMatricula> {
+  if (!config.token) {
+    throw new Error('Databricks token não configurado')
+  }
+  const data = await executeQuery(config, config.token, buildStudentDetailsQuery(codAluno, codPeriodoLetivo))
+  const row = data?.result?.data_array?.[0] as unknown[] | undefined
+  if (!row) {
+    throw new Error('Consulta de detalhes sem resultado')
+  }
+  return {
+    IND_CONFIRMADO_OFERTA_PRINC: row[0] === 'S' ? 'S' : 'N',
+    IND_POSSUI_HORARIO: row[1] === 'S' ? 'S' : 'N'
+  }
+}
+
+/**
  * Obtém token do Databricks usando Personal Access Token
  * Databricks usa PAT diretamente, não precisa de OAuth flow separado
  */
@@ -485,7 +524,7 @@ export function sqlCandidatosE2e(conditions: string[], limite: number): string {
   return [
     'SELECT COD_ALUNO, COD_CURSO, COD_TPO_PERSONA, COD_CAMPUS, COD_PERIODO_LETIVO,',
     '       COUNT(*) OVER () AS TOTAL',
-    'FROM sb_jira.wv_alunos_rem',
+    `FROM ${TABELA_ALUNOS_REM}`,
     where,
     'ORDER BY rand()',
     `LIMIT ${limiteSeguro}`

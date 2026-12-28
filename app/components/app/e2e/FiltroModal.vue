@@ -3,7 +3,7 @@ import type { CenarioE2e, DescarteE2e, FiltroCenarioE2e, PreviaFiltroE2e } from 
 import { COLUNAS_VIEW_E2E } from '~~/types'
 
 /**
- * Filtro SQL de um cenário: o WHERE que a esteira usa para sortear alunos na sb_jira.wv_alunos_rem.
+ * Filtro SQL de um cenário: o WHERE que a esteira usa para sortear alunos na sb_jira.tb_alunos_rem (foto da wv_alunos_rem).
  * Edita o WHERE puro, mostra o SQL completo a cada alteração e conta no Databricks sob demanda.
  * Cenário manual que ganha um WHERE passa a ser buscado no Databricks.
  */
@@ -113,7 +113,7 @@ function copiarSql() {
   <UModal
     v-model:open="open"
     :title="cenario ? `Filtro SQL: ${cenario.titulo}` : 'Filtro SQL'"
-    description="O WHERE que a esteira usa para sortear alunos na sb_jira.wv_alunos_rem (foto de produção D-1; o HML vira na segunda)."
+    description="O WHERE que a esteira usa para sortear alunos na sb_jira.tb_alunos_rem (foto da view, com dados de produção D-1; o HML vira na segunda)."
     :ui="{ content: 'sm:max-w-5xl' }"
   >
     <template #body>
